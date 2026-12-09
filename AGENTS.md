@@ -25,7 +25,7 @@
 
 ## Test Notes
 - Unit tests use pytest and mostly validate response object mapping without network access.
-- Integration tests use session-scoped sync and async clients from [test/integration/conftest.py](test/integration/conftest.py), include an autouse 5-second delay to avoid 429s, and exercise real Metadata Service behavior.
+- Integration tests use session-scoped sync and async clients from [test/integration/conftest.py](test/integration/conftest.py), retry 429s honoring the `Retry-After` header via the retrying HTTPX clients in [test/integration/helpers.py](test/integration/helpers.py), and exercise real Metadata Service behavior.
 - When changing integration assertions, reuse or extend helpers in [test/integration/helpers.py](test/integration/helpers.py) so sync and async tests keep consistent expectations.
 
 ## Maintaining This File

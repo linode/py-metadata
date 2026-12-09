@@ -1,5 +1,10 @@
+import asyncio
 import re
+import time
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 
+import httpx
 import pytest
 
 from linode_metadata.objects.instance import InstanceResponse
@@ -10,6 +15,84 @@ from linode_metadata.objects.networking import (
     NetworkResponse,
 )
 from linode_metadata.objects.ssh_keys import SSHKeysResponse
+
+
+_MAX_RETRIES = 5
+
+# Floor the retry delay; an upstream bug can report a Retry-After
+# date equal to the current time
+_MIN_RETRY_DELAY_SECONDS = 10.0
+
+
+def _http_date_delay(value: str) -> float | None:
+    try:
+        retry_at = parsedate_to_datetime(value)
+    except (TypeError, ValueError):
+        return None
+
+    if retry_at.tzinfo is None:
+        retry_at = retry_at.replace(tzinfo=timezone.utc)
+
+    return max(
+        _MIN_RETRY_DELAY_SECONDS,
+        (retry_at - datetime.now(timezone.utc)).total_seconds(),
+    )
+
+
+def _retry_delay(response: httpx.Response) -> float | None:
+    """
+    Return the delay in seconds suggested by a rate-limited response,
+    or None if the response should not be retried.
+    """
+    if response.status_code != 429:
+        return None
+
+    value = response.headers.get("Retry-After")
+    if value is None:
+        return None
+
+    try:
+        delay = float(value)
+    except ValueError:
+        return _http_date_delay(value)
+
+    return max(delay, _MIN_RETRY_DELAY_SECONDS)
+
+
+class RetryingClient(httpx.Client):
+    """An httpx.Client honoring Retry-After on 429 responses."""
+
+    def send(self, request, *args, **kwargs) -> httpx.Response:
+        response = super().send(request, *args, **kwargs)
+
+        for _ in range(_MAX_RETRIES):
+            delay = _retry_delay(response)
+            if delay is None:
+                break
+
+            response.close()
+            time.sleep(delay)
+            response = super().send(request, *args, **kwargs)
+
+        return response
+
+
+class RetryingAsyncClient(httpx.AsyncClient):
+    """An httpx.AsyncClient honoring Retry-After on 429 responses."""
+
+    async def send(self, request, *args, **kwargs) -> httpx.Response:
+        response = await super().send(request, *args, **kwargs)
+
+        for _ in range(_MAX_RETRIES):
+            delay = _retry_delay(response)
+            if delay is None:
+                break
+
+            await response.aclose()
+            await asyncio.sleep(delay)
+            response = await super().send(request, *args, **kwargs)
+
+        return response
 
 
 def inspect_instance_response(instance: InstanceResponse):

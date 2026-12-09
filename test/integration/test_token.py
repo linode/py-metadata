@@ -8,6 +8,7 @@ from linode_metadata import MetadataClient
 from linode_metadata.metadata_client import AsyncMetadataClient
 from linode_metadata.objects.error import ApiError
 from linode_metadata.objects.token import MetadataToken
+from test.integration.helpers import RetryingAsyncClient, RetryingClient
 
 
 @pytest.fixture
@@ -128,6 +129,7 @@ async def test_unmanaged_token_expire_async(
 
 def test_managed_token_auto_refresh():
     client = MetadataClient(
+        client=RetryingClient(),
         managed_token_expiry_seconds=1,
     )
 
@@ -145,6 +147,7 @@ def test_managed_token_auto_refresh():
 @pytest.mark.asyncio(scope="session")
 async def test_managed_token_auto_refresh_async():
     client = AsyncMetadataClient(
+        client=RetryingAsyncClient(),
         managed_token_expiry_seconds=1,
     )
 
