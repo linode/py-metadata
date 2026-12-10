@@ -223,7 +223,12 @@ class BaseMetadataClient(ABC):
             except:
                 pass
 
-            raise ApiError(error_msg, status=response.status_code, json=j)
+            raise ApiError(
+                error_msg,
+                status=response.status_code,
+                json=j,
+                retry_after=response.headers.get("Retry-After"),
+            )
 
     def set_token(self, token: str):
         """

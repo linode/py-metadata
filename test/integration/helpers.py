@@ -1,12 +1,14 @@
 import asyncio
 import re
 import time
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
+from typing import TypeVar
 
-import httpx
 import pytest
 
+from linode_metadata.objects.error import ApiError
 from linode_metadata.objects.instance import InstanceResponse
 from linode_metadata.objects.maintenance import MaintenanceEventsResponse
 from linode_metadata.objects.networking import (
@@ -23,6 +25,8 @@ _MAX_RETRIES = 5
 # date equal to the current time
 _MIN_RETRY_DELAY_SECONDS = 10.0
 
+_T = TypeVar("_T")
+
 
 def _http_date_delay(value: str) -> float | None:
     try:
@@ -33,66 +37,49 @@ def _http_date_delay(value: str) -> float | None:
     if retry_at.tzinfo is None:
         retry_at = retry_at.replace(tzinfo=timezone.utc)
 
-    return max(
-        _MIN_RETRY_DELAY_SECONDS,
-        (retry_at - datetime.now(timezone.utc)).total_seconds(),
-    )
+    return (retry_at - datetime.now(timezone.utc)).total_seconds()
 
 
-def _retry_delay(response: httpx.Response) -> float | None:
-    """
-    Return the delay in seconds suggested by a rate-limited response,
-    or None if the response should not be retried.
-    """
-    if response.status_code != 429:
+def _retry_delay(error: ApiError) -> float | None:
+    if error.status != 429:
         return None
 
-    value = response.headers.get("Retry-After")
+    value = error.retry_after
     if value is None:
         return None
 
     try:
         delay = float(value)
     except ValueError:
-        return _http_date_delay(value)
+        delay = _http_date_delay(value)
+        if delay is None:
+            return None
 
     return max(delay, _MIN_RETRY_DELAY_SECONDS)
 
 
-class RetryingClient(httpx.Client):
-    """An httpx.Client honoring Retry-After on 429 responses."""
-
-    def send(self, request, *args, **kwargs) -> httpx.Response:
-        response = super().send(request, *args, **kwargs)
-
-        for _ in range(_MAX_RETRIES):
-            delay = _retry_delay(response)
+def retry_429(call: Callable[[], _T]) -> _T:
+    for _ in range(_MAX_RETRIES):
+        try:
+            return call()
+        except ApiError as error:
+            delay = _retry_delay(error)
             if delay is None:
-                break
-
-            response.close()
+                raise
             time.sleep(delay)
-            response = super().send(request, *args, **kwargs)
-
-        return response
+    return call()
 
 
-class RetryingAsyncClient(httpx.AsyncClient):
-    """An httpx.AsyncClient honoring Retry-After on 429 responses."""
-
-    async def send(self, request, *args, **kwargs) -> httpx.Response:
-        response = await super().send(request, *args, **kwargs)
-
-        for _ in range(_MAX_RETRIES):
-            delay = _retry_delay(response)
+async def retry_429_async(call: Callable[[], Awaitable[_T]]) -> _T:
+    for _ in range(_MAX_RETRIES):
+        try:
+            return await call()
+        except ApiError as error:
+            delay = _retry_delay(error)
             if delay is None:
-                break
-
-            await response.aclose()
+                raise
             await asyncio.sleep(delay)
-            response = await super().send(request, *args, **kwargs)
-
-        return response
+    return await call()
 
 
 def inspect_instance_response(instance: InstanceResponse):

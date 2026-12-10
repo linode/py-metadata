@@ -25,7 +25,7 @@
 
 ## Test Notes
 - Unit tests use pytest and mostly validate response object mapping without network access.
-- Integration tests use session-scoped sync and async clients from [test/integration/conftest.py](test/integration/conftest.py), retry 429s honoring the `Retry-After` header via the retrying HTTPX clients in [test/integration/helpers.py](test/integration/helpers.py), and exercise real Metadata Service behavior.
+- Integration tests use session-scoped sync and async clients from [test/integration/conftest.py](test/integration/conftest.py) and exercise real Metadata Service behavior. Direct API calls opt into 429 retries using `ApiError.retry_after` via [test/integration/helpers.py](test/integration/helpers.py); fixture setup and watcher iteration do not retry automatically.
 - When changing integration assertions, reuse or extend helpers in [test/integration/helpers.py](test/integration/helpers.py) so sync and async tests keep consistent expectations.
 
 ## Maintaining This File
