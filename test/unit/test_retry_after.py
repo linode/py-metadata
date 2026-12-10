@@ -1,9 +1,10 @@
+from test.integration import helpers
+
 import httpx
 import pytest
 
 from linode_metadata import AsyncMetadataClient, MetadataClient
 from linode_metadata.objects.error import ApiError
-from test.integration import helpers
 
 
 @pytest.fixture(params=["10", "Wed, 09 Dec 2026 20:35:00 GMT", None])

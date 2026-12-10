@@ -1,6 +1,7 @@
 import asyncio
 import time
 from datetime import datetime
+from test.integration.helpers import retry_429, retry_429_async
 
 import pytest
 
@@ -8,7 +9,6 @@ from linode_metadata import MetadataClient
 from linode_metadata.metadata_client import AsyncMetadataClient
 from linode_metadata.objects.error import ApiError
 from linode_metadata.objects.token import MetadataToken
-from test.integration.helpers import retry_429, retry_429_async
 
 
 @pytest.fixture

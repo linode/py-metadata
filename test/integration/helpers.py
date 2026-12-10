@@ -18,7 +18,6 @@ from linode_metadata.objects.networking import (
 )
 from linode_metadata.objects.ssh_keys import SSHKeysResponse
 
-
 _MAX_RETRIES = 5
 
 # Floor the retry delay; an upstream bug can report a Retry-After
