@@ -50,7 +50,10 @@ async def test_api_error_retry_after_async(rate_limited_response):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("is_async", [False, True])
-async def test_retry_429_stops_after_five_retries(is_async, monkeypatch):
+@pytest.mark.parametrize("use_watcher", [False, True])
+async def test_retry_429_stops_after_five_retries(
+    is_async, use_watcher, monkeypatch
+):
     requests = []
     delays = []
 
@@ -62,18 +65,30 @@ async def test_retry_429_stops_after_five_retries(is_async, monkeypatch):
         delays.append(delay)
 
     transport = httpx.MockTransport(handler)
-    with pytest.raises(ApiError) as exc:
+    with pytest.raises(RuntimeError if use_watcher else ApiError) as exc:
         if is_async:
             monkeypatch.setattr(helpers.asyncio, "sleep", sleep)
             async with httpx.AsyncClient(transport=transport) as http_client:
                 client = AsyncMetadataClient(client=http_client)
-                await helpers.retry_429_async(client.get_instance)
+                if use_watcher:
+                    watcher = client.get_watcher()
+                    await helpers.retry_429_async(
+                        lambda: anext(watcher.watch_instance())
+                    )
+                else:
+                    await helpers.retry_429_async(client.get_instance)
         else:
             monkeypatch.setattr(helpers.time, "sleep", delays.append)
             with httpx.Client(transport=transport) as http_client:
                 client = MetadataClient(client=http_client)
-                helpers.retry_429(client.get_instance)
+                if use_watcher:
+                    watcher = client.get_watcher()
+                    helpers.retry_429(lambda: next(watcher.watch_instance()))
+                else:
+                    helpers.retry_429(client.get_instance)
 
-    assert exc.value.status == 429
+    error = exc.value.__cause__ if use_watcher else exc.value
+    assert isinstance(error, ApiError)
+    assert error.status == 429
     assert requests == ["/v1/token"] * 6
     assert delays == [10.0] * 5

@@ -39,11 +39,13 @@ def _http_date_delay(value: str) -> float | None:
     return (retry_at - datetime.now(timezone.utc)).total_seconds()
 
 
-def _retry_delay(error: ApiError) -> float | None:
-    if error.status != 429:
+def _retry_delay(error: RuntimeError) -> float | None:
+    # Watchers chain the API error when polling fails.
+    api_error = error if isinstance(error, ApiError) else error.__cause__
+    if not isinstance(api_error, ApiError) or api_error.status != 429:
         return None
 
-    value = error.retry_after
+    value = api_error.retry_after
     if value is None:
         return None
 
@@ -61,7 +63,7 @@ def retry_429(call: Callable[[], _T]) -> _T:
     for _ in range(_MAX_RETRIES):
         try:
             return call()
-        except ApiError as error:
+        except RuntimeError as error:
             delay = _retry_delay(error)
             if delay is None:
                 raise
@@ -73,7 +75,7 @@ async def retry_429_async(call: Callable[[], Awaitable[_T]]) -> _T:
     for _ in range(_MAX_RETRIES):
         try:
             return await call()
-        except ApiError as error:
+        except RuntimeError as error:
             delay = _retry_delay(error)
             if delay is None:
                 raise
