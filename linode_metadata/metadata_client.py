@@ -11,8 +11,10 @@ import json
 import logging
 from abc import ABC
 from collections.abc import Awaitable
+from contextlib import suppress
 from datetime import datetime, timedelta
 from importlib.metadata import version
+from json import JSONDecodeError
 from pathlib import Path
 from types import TracebackType
 from typing import Any, Callable, Optional, Type, Union
@@ -213,15 +215,13 @@ class BaseMetadataClient(ABC):
             error_msg = f"{response.status_code}: "
 
             # Don't raise if we don't get JSON back
-            try:
+            with suppress(JSONDecodeError):
                 j = response.json()
                 if "errors" in j:
                     error_fragments = [
                         f"{e['reason']};" for e in j["errors"] if "reason" in e
                     ]
                     error_msg += " ".join(error_fragments)
-            except:
-                pass
 
             raise ApiError(
                 error_msg,

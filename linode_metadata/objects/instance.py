@@ -7,6 +7,13 @@ from typing import List, Optional
 
 from .response_base import ResponseBase
 
+__all__ = [
+    "InstanceBackups",
+    "InstanceImage",
+    "InstanceSpecs",
+    "InstanceResponse",
+]
+
 
 @dataclass(init=False)
 class InstanceBackups(ResponseBase):

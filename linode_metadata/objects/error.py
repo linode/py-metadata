@@ -2,8 +2,9 @@
 Data classes related to error handling.
 """
 
-from builtins import super
 from typing import Optional
+
+__all__ = ["ApiError", "ApiTimeoutError"]
 
 
 class ApiError(RuntimeError):
