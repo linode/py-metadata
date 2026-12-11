@@ -13,7 +13,8 @@
 
 ## Build And Test
 - Install dev dependencies with `make dev-install`; this also regenerates [linode_metadata/version.py](linode_metadata/version.py) through the `create-version` target.
-- Run fast local checks with `make unit-test` and `make lint`. Use `make format` to run Black, isort, and autoflake.
+- Run `make format` after every code change. It runs Black, isort, and autoflake.
+- Run fast local checks with `make unit-test` and `make lint`.
 - Run `make build` for packaging checks. The package supports Python `>=3.11` and configures Black/isort line length at 80 in [pyproject.toml](pyproject.toml).
 - Integration tests require the Metadata Service from inside a Linode or Ansible-provisioned test infrastructure. Do not run `make int-test`, `make int-test-local`, or `make test` unless the user asks for integration coverage and the required `LINODE_TOKEN`/environment is available.
 
@@ -25,7 +26,7 @@
 
 ## Test Notes
 - Unit tests use pytest and mostly validate response object mapping without network access.
-- Integration tests use session-scoped sync and async clients from [test/integration/conftest.py](test/integration/conftest.py), include an autouse 5-second delay to avoid 429s, and exercise real Metadata Service behavior.
+- Integration tests use session-scoped sync and async clients from [test/integration/conftest.py](test/integration/conftest.py) and exercise real Metadata Service behavior. Direct API calls and first reads in watcher tests opt into 429 retries using `ApiError.retry_after` via [test/integration/helpers.py](test/integration/helpers.py). Watcher tests create a fresh iterator on retry; fixture setup does not retry.
 - When changing integration assertions, reuse or extend helpers in [test/integration/helpers.py](test/integration/helpers.py) so sync and async tests keep consistent expectations.
 
 ## Maintaining This File

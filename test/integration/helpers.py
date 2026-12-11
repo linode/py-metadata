@@ -1,7 +1,14 @@
+import asyncio
 import re
+import time
+from collections.abc import Awaitable, Callable
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+from typing import TypeVar
 
 import pytest
 
+from linode_metadata.objects.error import ApiError
 from linode_metadata.objects.instance import InstanceResponse
 from linode_metadata.objects.maintenance import MaintenanceEventsResponse
 from linode_metadata.objects.networking import (
@@ -10,6 +17,70 @@ from linode_metadata.objects.networking import (
     NetworkResponse,
 )
 from linode_metadata.objects.ssh_keys import SSHKeysResponse
+
+_MAX_RETRIES = 5
+
+# Floor the retry delay; an upstream bug can report a Retry-After
+# date equal to the current time
+_MIN_RETRY_DELAY_SECONDS = 10.0
+
+_T = TypeVar("_T")
+
+
+def _http_date_delay(value: str) -> float | None:
+    try:
+        retry_at = parsedate_to_datetime(value)
+    except (TypeError, ValueError):
+        return None
+
+    if retry_at.tzinfo is None:
+        retry_at = retry_at.replace(tzinfo=timezone.utc)
+
+    return (retry_at - datetime.now(timezone.utc)).total_seconds()
+
+
+def _retry_delay(error: RuntimeError) -> float | None:
+    # Watchers chain the API error when polling fails.
+    api_error = error if isinstance(error, ApiError) else error.__cause__
+    if not isinstance(api_error, ApiError) or api_error.status != 429:
+        return None
+
+    value = api_error.retry_after
+    if value is None:
+        return None
+
+    try:
+        delay = float(value)
+    except ValueError:
+        delay = _http_date_delay(value)
+        if delay is None:
+            return None
+
+    return max(delay, _MIN_RETRY_DELAY_SECONDS)
+
+
+def retry_429(call: Callable[[], _T]) -> _T:
+    for _ in range(_MAX_RETRIES):
+        try:
+            return call()
+        except RuntimeError as error:
+            delay = _retry_delay(error)
+            if delay is None:
+                raise
+            time.sleep(delay)
+    return call()
+
+
+async def retry_429_async(call: Callable[[], Awaitable[_T]]) -> _T:
+    for _ in range(_MAX_RETRIES):
+        try:
+            return await call()
+        except RuntimeError as error:
+            delay = _retry_delay(error)
+            if delay is None:
+                raise
+            await asyncio.sleep(delay)
+    return await call()
 
 
 def inspect_instance_response(instance: InstanceResponse):

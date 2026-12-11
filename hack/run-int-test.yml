@@ -48,6 +48,8 @@
         region: "{{ region }}"
         image: linode/ubuntu24.04
         booted: true
+        authorized_keys:
+          - "{{ ssh_pubkey | trim }}"
         metadata:
           user_data: '{{ lookup("template", playbook_dir ~ "/harden.yaml.j2") }}'
         state: present

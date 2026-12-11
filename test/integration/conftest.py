@@ -1,4 +1,3 @@
-import time
 from datetime import timedelta
 
 import pytest
@@ -27,8 +26,8 @@ def client_unmanaged():
 
 @pytest_asyncio.fixture(scope="session")
 async def async_client_unmanaged():
-    async with AsyncMetadataClient(managed_token=False) as async_client:
-        yield async_client
+    async with AsyncMetadataClient(managed_token=False) as client:
+        yield client
 
 
 @pytest.fixture(scope="session")
@@ -39,9 +38,3 @@ def watcher(client: MetadataClient):
 @pytest_asyncio.fixture(scope="session")
 async def async_watcher(async_client: AsyncMetadataClient):
     return async_client.get_watcher(timedelta(minutes=1))
-
-
-# Slow down tests to prevent 429 Too Many Requests errors
-@pytest.fixture(autouse=True)
-def slow_down_tests():
-    time.sleep(5)
