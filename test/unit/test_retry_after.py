@@ -1,4 +1,4 @@
-import httpx
+import httpx2
 import pytest
 
 from linode_metadata import AsyncMetadataClient, MetadataClient
@@ -9,8 +9,8 @@ from linode_metadata.objects.error import ApiError
 def rate_limited_response(request):
     retry_after = request.param
     headers = {"Retry-After": retry_after} if retry_after is not None else {}
-    transport = httpx.MockTransport(
-        lambda _: httpx.Response(
+    transport = httpx2.MockTransport(
+        lambda _: httpx2.Response(
             429, json={"errors": [{"reason": "Rate limited"}]}, headers=headers
         )
     )
@@ -19,7 +19,7 @@ def rate_limited_response(request):
 
 def test_api_error_retry_after(rate_limited_response):
     transport, retry_after = rate_limited_response
-    with httpx.Client(transport=transport) as http_client:
+    with httpx2.Client(transport=transport) as http_client:
         client = MetadataClient(
             client=http_client, token="test-token", managed_token=False
         )
@@ -34,7 +34,7 @@ def test_api_error_retry_after(rate_limited_response):
 @pytest.mark.asyncio
 async def test_api_error_retry_after_async(rate_limited_response):
     transport, retry_after = rate_limited_response
-    async with httpx.AsyncClient(transport=transport) as http_client:
+    async with httpx2.AsyncClient(transport=transport) as http_client:
         client = AsyncMetadataClient(
             client=http_client, token="test-token", managed_token=False
         )
