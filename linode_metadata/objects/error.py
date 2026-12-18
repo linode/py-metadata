@@ -2,8 +2,9 @@
 Data classes related to error handling.
 """
 
-from builtins import super
-from typing import Optional
+from typing import Any, Optional
+
+__all__ = ["ApiError", "ApiTimeoutError"]
 
 
 class ApiError(RuntimeError):
@@ -18,19 +19,30 @@ class ApiError(RuntimeError):
 
     def __init__(
         self,
-        message: str,
+        message: Optional[str] = None,
         status: int = 400,
-        json: Optional[dict] = None,
+        json: Any = None,
         *,
         retry_after: Optional[str] = None,
     ):
-        super().__init__(message)
         self.status = status
         self.json = json
         self.retry_after = retry_after
+        errors = json.get("errors") if isinstance(json, dict) else None
         self.errors = []
-        if json and "errors" in json and isinstance(json["errors"], list):
-            self.errors = [e["reason"] for e in json["errors"]]
+        if isinstance(errors, list):
+            self.errors = [
+                entry["reason"]
+                for entry in errors
+                if isinstance(entry, dict)
+                and isinstance(entry.get("reason"), str)
+            ]
+
+        if message is None:
+            message = f"{status}: " + " ".join(
+                f"{reason};" for reason in self.errors
+            )
+        super().__init__(message)
 
 
 class ApiTimeoutError(RuntimeError):
