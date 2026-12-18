@@ -1,4 +1,4 @@
-import httpx
+import httpx2
 import pytest
 
 from linode_metadata import (
@@ -38,15 +38,15 @@ def maintenance_transport():
     def handler(request):
         assert request.method == "GET"
         assert request.url.path == "/v1/maintenance/events"
-        return httpx.Response(
+        return httpx2.Response(
             200, json={"data": [EVENT], "page": 1, "pages": 1, "results": 1}
         )
 
-    return httpx.MockTransport(handler)
+    return httpx2.MockTransport(handler)
 
 
 def test_get_maintenance_events(maintenance_transport):
-    with httpx.Client(transport=maintenance_transport) as http_client:
+    with httpx2.Client(transport=maintenance_transport) as http_client:
         client = MetadataClient(
             client=http_client, token="test-token", managed_token=False
         )
@@ -55,7 +55,7 @@ def test_get_maintenance_events(maintenance_transport):
 
 @pytest.mark.asyncio
 async def test_get_maintenance_events_async(maintenance_transport):
-    async with httpx.AsyncClient(
+    async with httpx2.AsyncClient(
         transport=maintenance_transport
     ) as http_client:
         client = AsyncMetadataClient(
