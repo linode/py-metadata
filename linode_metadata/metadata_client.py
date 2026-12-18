@@ -14,7 +14,6 @@ from collections.abc import Awaitable
 from contextlib import suppress
 from datetime import datetime, timedelta
 from importlib.metadata import version
-from json import JSONDecodeError
 from pathlib import Path
 from types import TracebackType
 from typing import Any, Callable, Optional, Type, Union
@@ -211,22 +210,14 @@ class BaseMetadataClient(ABC):
 
     def _check_response(self, response: Response):
         if 399 < response.status_code < 600:
-            j = None
-            error_msg = f"{response.status_code}: "
-
-            # Don't raise if we don't get JSON back
-            with suppress(JSONDecodeError):
-                j = response.json()
-                if "errors" in j:
-                    error_fragments = [
-                        f"{e['reason']};" for e in j["errors"] if "reason" in e
-                    ]
-                    error_msg += " ".join(error_fragments)
+            body = None
+            # Invalid JSON or encoding must not mask the HTTP error.
+            with suppress(ValueError, RecursionError):
+                body = response.json()
 
             raise ApiError(
-                error_msg,
                 status=response.status_code,
-                json=j,
+                json=body,
                 retry_after=response.headers.get("Retry-After"),
             )
 
