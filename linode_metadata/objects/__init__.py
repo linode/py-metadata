@@ -2,6 +2,7 @@
 Objects for API responses.
 """
 
+from .error import *
 from .instance import *
 from .maintenance import *
 from .networking import *
