@@ -7,6 +7,8 @@ from typing import Dict, List
 
 from .response_base import ResponseBase
 
+__all__ = ["SSHKeysResponse"]
+
 
 @dataclass(init=False)
 class SSHKeysResponse(ResponseBase):

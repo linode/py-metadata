@@ -4,21 +4,37 @@ import pytest
 from linode_metadata import AsyncMetadataClient, MetadataClient
 from linode_metadata.objects.error import ApiError
 
+RATE_LIMITED = b'{"errors": [{"reason": "Rate limited"}]}'
 
-@pytest.fixture(params=["10", "Wed, 09 Dec 2026 20:35:00 GMT", None])
+
+@pytest.fixture(
+    params=[
+        (RATE_LIMITED, "10", ["Rate limited"]),
+        (RATE_LIMITED, "Wed, 09 Dec 2026 20:35:00 GMT", ["Rate limited"]),
+        (RATE_LIMITED, None, ["Rate limited"]),
+        (b"null", "10", []),
+        (b'{"errors": null}', "10", []),
+        (b'{"errors": 42}', "10", []),
+        (
+            b'{"errors": [null, {}, {"reason": 1}, {"reason": "Busy"}]}',
+            "10",
+            ["Busy"],
+        ),
+        (b"not JSON", "10", []),
+        (b"\xff", "10", []),
+    ]
+)
 def rate_limited_response(request):
-    retry_after = request.param
+    body, retry_after, reasons = request.param
     headers = {"Retry-After": retry_after} if retry_after is not None else {}
     transport = httpx.MockTransport(
-        lambda _: httpx.Response(
-            429, json={"errors": [{"reason": "Rate limited"}]}, headers=headers
-        )
+        lambda _: httpx.Response(429, content=body, headers=headers)
     )
-    return transport, retry_after
+    return transport, retry_after, reasons
 
 
 def test_api_error_retry_after(rate_limited_response):
-    transport, retry_after = rate_limited_response
+    transport, retry_after, reasons = rate_limited_response
     with httpx.Client(transport=transport) as http_client:
         client = MetadataClient(
             client=http_client, token="test-token", managed_token=False
@@ -27,13 +43,16 @@ def test_api_error_retry_after(rate_limited_response):
             client.get_instance()
 
     assert exc.value.status == 429
-    assert exc.value.errors == ["Rate limited"]
+    assert exc.value.errors == reasons
+    assert str(exc.value) == "429: " + " ".join(
+        f"{reason};" for reason in reasons
+    )
     assert exc.value.retry_after == retry_after
 
 
 @pytest.mark.asyncio
 async def test_api_error_retry_after_async(rate_limited_response):
-    transport, retry_after = rate_limited_response
+    transport, retry_after, reasons = rate_limited_response
     async with httpx.AsyncClient(transport=transport) as http_client:
         client = AsyncMetadataClient(
             client=http_client, token="test-token", managed_token=False
@@ -42,5 +61,8 @@ async def test_api_error_retry_after_async(rate_limited_response):
             await client.get_instance()
 
     assert exc.value.status == 429
-    assert exc.value.errors == ["Rate limited"]
+    assert exc.value.errors == reasons
+    assert str(exc.value) == "429: " + " ".join(
+        f"{reason};" for reason in reasons
+    )
     assert exc.value.retry_after == retry_after
