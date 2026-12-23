@@ -760,7 +760,7 @@ class AsyncMetadataClient(BaseMetadataClient):
         """
         Close the embedded HTTP client in this metadata client.
         """
-        self.client.aclose()
+        await self.client.aclose()
 
     async def __aenter__(self) -> AsyncMetadataClient:
         await self.client.__aenter__()
