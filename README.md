@@ -20,6 +20,21 @@ This package allows Python projects to easily interact with the [Linode Metadata
 pip install linode-metadata
 ```
 
+### Migrating to HTTPX2
+
+If you supply `client=` to `MetadataClient` or `AsyncMetadataClient`, pass an
+`httpx2.Client` or `httpx2.AsyncClient`, respectively, instead of an `httpx`
+client. Use `httpx2` for custom transports as well.
+
+If you catch `httpx` exceptions directly, switch to the corresponding `httpx2`
+exceptions (for example, `httpx.HTTPError` becomes `httpx2.HTTPError`). This
+also applies if you use the default client. Handlers for `ApiError` and
+`ApiTimeoutError` need no changes.
+
+For HTTPS connections, HTTPX2 uses the operating system's trust store by default.
+If you configure logging for the HTTP transport, the logger names are now
+`httpx2` and `httpcore2`.
+
 ### Building from Source
 
 To build and install this package:

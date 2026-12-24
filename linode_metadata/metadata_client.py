@@ -18,8 +18,8 @@ from pathlib import Path
 from types import TracebackType
 from typing import Any, Callable, Optional, Type, Union
 
-import httpx
-from httpx import Response, TimeoutException
+import httpx2
+from httpx2 import Response, TimeoutException
 
 from linode_metadata.constants import LOGGER_NAME
 from linode_metadata.objects.error import ApiError, ApiTimeoutError
@@ -47,7 +47,7 @@ class BaseMetadataClient(ABC):
 
     def __init__(
         self,
-        client: Union[httpx.AsyncClient, httpx.Client],
+        client: Union[httpx2.AsyncClient, httpx2.Client],
         base_url: str = BASE_URL,
         user_agent: Optional[str] = None,
         token: Optional[str] = None,
@@ -307,11 +307,11 @@ class MetadataClient(BaseMetadataClient):
 
     watcher: Optional[MetadataWatcher]
     _watcher_cls: Type[MetadataWatcher]
-    client: httpx.Client
+    client: httpx2.Client
 
     def __init__(
         self,
-        client: Optional[httpx.Client] = None,
+        client: Optional[httpx2.Client] = None,
         base_url=BASE_URL,
         user_agent=None,
         token=None,
@@ -324,6 +324,7 @@ class MetadataClient(BaseMetadataClient):
         """
         The constructor of the client of Linode Metadata Service.
 
+        :param client: An optional ``httpx2.Client`` to use for HTTP requests.
         :param base_url: The base URL for Metadata API requests.  Generally, you shouldn't
                          change this.
         :type base_url: str
@@ -352,7 +353,7 @@ class MetadataClient(BaseMetadataClient):
         """
 
         if not client:
-            client = httpx.Client()
+            client = httpx2.Client()
 
         self._watcher_cls = MetadataWatcher
 
@@ -546,11 +547,11 @@ class AsyncMetadataClient(BaseMetadataClient):
 
     watcher: Optional[AsyncMetadataWatcher]
     _watcher_cls: Type[AsyncMetadataWatcher]
-    client: httpx.AsyncClient
+    client: httpx2.AsyncClient
 
     def __init__(
         self,
-        client: Optional[httpx.AsyncClient] = None,
+        client: Optional[httpx2.AsyncClient] = None,
         base_url: str = BASE_URL,
         user_agent: Optional[str] = None,
         token: Optional[str] = None,
@@ -563,6 +564,7 @@ class AsyncMetadataClient(BaseMetadataClient):
         """
         The constructor of the async client of Linode Metadata Service.
 
+        :param client: An optional ``httpx2.AsyncClient`` to use for HTTP requests.
         :param base_url: The base URL for Metadata API requests. Generally, you shouldn't
                          change this.
         :type base_url: str
@@ -591,7 +593,7 @@ class AsyncMetadataClient(BaseMetadataClient):
         """
 
         if not client:
-            client = httpx.AsyncClient()
+            client = httpx2.AsyncClient()
 
         self._watcher_cls = AsyncMetadataWatcher
 
